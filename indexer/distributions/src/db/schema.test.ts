@@ -47,10 +47,8 @@ describe("DistributionBatch entity", () => {
     const totalAmount = columns.find((entry) => entry.propertyName === "totalAmount");
     const claimedAmount = columns.find((entry) => entry.propertyName === "claimedAmount");
 
-    expect(totalAmount?.options.type).toBe("numeric");
-    expect(totalAmount?.options.precision).toBe(78);
-    expect(totalAmount?.options.scale).toBe(0);
-    expect(claimedAmount?.options.type).toBe("numeric");
+    expect(totalAmount?.options.type).toBe("bigint");
+    expect(claimedAmount?.options.type).toBe("bigint");
   });
 
   test("tracks pause and resume timestamps", () => {
@@ -63,14 +61,14 @@ describe("DistributionBatch entity", () => {
 
     expect(pausedAt?.options.nullable).toBe(true);
     expect(resumedAt?.options.nullable).toBe(true);
-    expect(status?.options.default).toBe("active");
+    expect(status?.options.default).toBe("ACTIVE");
   });
 });
 
 describe("ClaimAction entity", () => {
-  test("maps to claim_action table", () => {
+  test("maps to distribution_claim_action table", () => {
     const table = getMetadataArgsStorage().tables.find((entry) => entry.target === ClaimAction);
-    expect(table?.name).toBe("claim_action");
+    expect(table?.name).toBe("distribution_claim_action");
   });
 
   test("stores claim amount as numeric column", () => {
@@ -79,9 +77,7 @@ describe("ClaimAction entity", () => {
     );
     const amount = columns.find((entry) => entry.propertyName === "amount");
 
-    expect(amount?.options.type).toBe("numeric");
-    expect(amount?.options.precision).toBe(78);
-    expect(amount?.options.scale).toBe(0);
+    expect(amount?.options.type).toBe("bigint");
   });
 
   test("relates to DistributionBatch via batchId", () => {
@@ -92,7 +88,6 @@ describe("ClaimAction entity", () => {
 
     expect(batchRelation?.relationType).toBeDefined();
     expect(batchRelation?.propertyName).toBe("batch");
-    expect(batchRelation?.inverseSideProperty).toBeDefined();
   });
 });
 

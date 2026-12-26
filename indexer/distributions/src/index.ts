@@ -17,8 +17,7 @@ export const distributionsPackage = {
   common: commonPackage.name,
 } as const;
 
-export { ClaimAction } from "./db/entity/ClaimAction.js";
-export { DistributionBatch, DistributionStatus } from "./db/entity/DistributionBatch.js";
+export { DistributionStatus } from "./db/entity/DistributionBatch.js";
 export {
   type CreateBatchInput,
   type DistributionPersistence,

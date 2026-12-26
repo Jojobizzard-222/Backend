@@ -203,6 +203,86 @@ test('CampaignService requires wallet and sufficient balance', async () => {
     assert.equal(insufficientErr.code, 'INSUFFICIENT_BALANCE');
 });
 
+test('CampaignService resumes a failed reservation and updates user count', async () => {
+    const campaigns = makeRepo<CampaignEntity>(
+        (c, w) => c.campaignRef === w.campaignRef
+    );
+    const audits = makeRepo<AuditLogEntity>(() => false);
+    const wallets = makeRepo<WalletEntity>(
+        (w, where) => w.address === where.address
+    );
+    const users = makeRepo<UserEntity>((u, where) => u.id === where.id);
+
+    await wallets.save({ address: '0x1', balance: '0.1' } as any);
+    await users.save({ id: 'u1', campaignCount: 0 } as any);
+    await campaigns.save({
+        campaignRef: 'ABCDE',
+        transactionHash: '',
+    } as any);
+
+    const service = new CampaignService(
+        campaigns as any,
+        audits as any,
+        wallets as any,
+        users as any,
+        mockCairo
+    );
+
+    const resumed = await service.createCampaign({
+        userId: 'u1',
+        walletAddress: '0x1',
+        campaignRef: 'ABCDE',
+        targetAmount: '1',
+        donationToken: '0x2',
+    });
+
+    assert.equal(resumed.campaignId, 'onchain_ABCDE');
+    assert.equal(resumed.transactionHash, '0xtx');
+    assert.equal(audits.data.length, 1);
+    assert.equal((users.data[0] as any).campaignCount, 1);
+});
+
+test('CampaignService maps a unique constraint violation on save to DUPLICATE_CAMPAIGN_REF', async () => {
+    const campaigns = makeRepo<CampaignEntity>(() => false);
+    const audits = makeRepo<AuditLogEntity>(() => false);
+    const wallets = makeRepo<WalletEntity>(
+        (w, where) => w.address === where.address
+    );
+    const users = makeRepo<UserEntity>(() => false);
+
+    await wallets.save({ address: '0x1', balance: '0.1' } as any);
+    campaigns.save = async () => {
+        const err = new Error('duplicate key value') as any;
+        err.name = 'QueryFailedError';
+        err.code = '23505';
+        throw err;
+    };
+
+    const service = new CampaignService(
+        campaigns as any,
+        audits as any,
+        wallets as any,
+        users as any,
+        mockCairo
+    );
+
+    let err: any;
+    try {
+        await service.createCampaign({
+            userId: 'u1',
+            walletAddress: '0x1',
+            campaignRef: 'ABCDE',
+            targetAmount: '1',
+            donationToken: '0x2',
+        });
+    } catch (e) {
+        err = e;
+    }
+
+    assert.ok(err);
+    assert.equal(err.code, 'DUPLICATE_CAMPAIGN_REF');
+});
+
 test('CampaignService persists campaign and audit log and increments user count', async () => {
     const campaigns = makeRepo<CampaignEntity>(() => false);
     const audits = makeRepo<AuditLogEntity>(() => false);
